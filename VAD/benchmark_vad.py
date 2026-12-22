@@ -317,16 +317,17 @@ print("radx_eval.alt..  ", radx_eval_alt_levels.values)
 
 # Display vertical profile of wind
 fig, ax = plt.subplots(1, 2, sharey=True)
-ax[0].plot(speed,  pyart_alt_levels, linewidth=2)
+ax[0].plot(speed,  pyart_alt_levels, linewidth=2, label="pyart")
 # ax[0].plot(speed,  zlevels + radar.altitude["data"][0], linewidth=2)
-ax[0].plot(radx_speed, radx_eval_alt_levels.values, marker="o")
-ax[0].plot(radxf_speed, zlevels, marker="x")  # are the y values correct?
+ax[0].plot(radx_speed, radx_eval_alt_levels.values, marker="o", label="RadxEvad")
+ax[0].plot(radxf_speed, zlevels, marker="x", label="RadxEvad lite")  
 ax[1].plot(orientation,    pyart_alt_levels, linewidth=2)
 ax[1].plot(radx_direction, radx_eval_alt_levels.values, marker="o")
 ax[1].plot(radxf_direction, zlevels, marker="x")
 ax[0].set_xlabel("Wind speed [m/s]")
 ax[1].set_xlabel("Wind direction [deg]")
 ax[0].set_ylabel("Altitude [m]")
+ax[0].legend()
 fig.suptitle("Wind profile obtained from VAD")
 fig.savefig('pyart_vad_canonical_divergent.png')
 
