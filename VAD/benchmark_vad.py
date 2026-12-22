@@ -343,13 +343,19 @@ speed = np.sqrt(u_avg**2 + v_avg**2)
 print("pyart speed: ", speed)
 print("radxevad   : ", radx_speed)
 
+radx_eval_alt_levels = (radx_evad.z + radx_evad.alt.data) * 1000
+pyart_alt_levels = zlevels + radar.altitude["data"][0]
+print("pyart.altitude.. ", pyart_alt_levels)
+print("radx_eval.alt..  ", type(radx_evad.alt))
+print("radx_eval.alt..  ", radx_eval_alt_levels.values)
+
 # Display vertical profile of wind
 fig, ax = plt.subplots(1, 2, sharey=True)
-#ax[0].plot(speed * 2,  zlevels + radar.altitude["data"][0], linewidth=2)
-ax[0].plot(speed,  zlevels + radar.altitude["data"][0], linewidth=2)
-ax[0].plot(radx_speed, (radx_evad.z + radx_evad.alt) * 1000, marker="o")
-ax[1].plot(orientation,    zlevels + radar.altitude["data"][0], linewidth=2)
-ax[1].plot(radx_direction, (radx_evad.z + radx_evad.alt) * 1000, marker="o")
+ax[0].plot(speed,  pyart_alt_levels, linewidth=2)
+# ax[0].plot(speed,  zlevels + radar.altitude["data"][0], linewidth=2)
+ax[0].plot(radx_speed, radx_eval_alt_levels.values, marker="o")
+ax[1].plot(orientation,    pyart_alt_levels, linewidth=2)
+ax[1].plot(radx_direction, radx_eval_alt_levels.values, marker="o")
 ax[0].set_xlabel("Wind speed [m/s]")
 ax[1].set_xlabel("Wind direction [deg]")
 ax[0].set_ylabel("Altitude [m]")
