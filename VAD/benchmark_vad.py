@@ -68,145 +68,111 @@ radx_speed, radx_direction = calculate_speed_orientation(radx_evad.u, radx_evad.
 #
 ## In[4]:
 #
-#
-#nsweeps = div_dt.dims['sweep']
-#
-#azs = div_dt['/sweep_0'].azimuth.data
-#print("nsweeps: ", nsweeps)
-#print("azs: ", azs)
-#
-#
+# div_dt = xd.io.open_cfradial1_datatree(filename) # deprecated
+div_dt = xd.open_datatree(filename, engine="cfradial1")
+
+nsweeps = div_dt.dims['sweep']
+
+azs = div_dt['/sweep_0'].azimuth.data
+print("nsweeps: ", nsweeps)
+print("azs: ", azs)
+
+
 ## In[5]:
-#
-#
-#sweep0 = div_dt['/sweep_0']
-#
-#
+
+
+sweep0 = div_dt['/sweep_0']
+
+
 ## In[13]:
-#
-#
-#sweep0.elevation.data[0]
-#
-#
+
+
+sweep0.elevation.data[0]
+
+
 ## In[21]:
+
+
+nGates = sweep0.dims['range']
+startRangeKm = sweep0.range.data[0] / 1000.0
+gateSpacingKm = (sweep0.range.data[1] - sweep0.range.data[0]) / 1000.0
+print("gateSpacingKm = ", gateSpacingKm)
+
+radarLatitudeDeg = np.float64(div_dt.latitude)
+radarLongitudeDeg = np.float64(div_dt.longitude)
+radarAltitude = np.float64(div_dt.altitude)
+nyquist = 25.0  # THIS CANNOT BE ZERO!
 #
-#
-#nGates = sweep0.dims['range']
-#startRangeKm = sweep0.range.data[0]
-#gateSpacingKm = sweep0.range.data[1] - sweep0.range.data[0]
-#radarLatitudeDeg = np.float64(div_dt.latitude)
-#radarLongitudeDeg = np.float64(div_dt.longitude)
-#radarAltitude = np.float64(div_dt.altitude)
-#nyquist = 0.0
-#
-#nrays = sweep0.dims['azimuth']    #  nrays is number of rays per sweep
-#print("nrays = ", nrays)
-#
-#
-#
-## In[22]:
-#
-#
-##sweep0
-#
-#
-## In[23]:
-#
-#
-#isweep = 0
-#sweep_index = np.empty([nsweeps])
-#a = np.empty((nsweeps*nrays,nGates), dtype=np.float32)          # velocity data: [all_rays, nGates] =  [nsweeps*nrays, nGates]
+nrays = sweep0.dims['azimuth']    #  nrays is number of rays per sweep
+print("nrays = ", nrays)
+
+isweep = 0
+sweep_index = np.empty([nsweeps])
+a = np.empty((nsweeps*nrays,nGates), dtype=np.float32)          # velocity data: [all_rays, nGates] =  [nsweeps*nrays, nGates]
 ## a = np.empty([nrays,nGates])          # velocity data: [all_rays, nGates] =  [nsweeps*nrays, nGates]
-#nAz = azs.size
+nAz = azs.size
 #
-#print("rays shape = ", a.shape)
+print("rays shape = ", a.shape)
 ## elevs = np.empty ?? or c_float ?? (nsweeps * c_float)  HERE!!!! need to define elevs somehow !!!!
-#elevs = np.ones(1, dtype=np.float32)   # TODO fix this magic number 1 for number of sweeps
-#elevs[0] = sweep0.elevation.data[0]
-#
-#
-## In[24]:
-#
-#
-#for group in div_dt.match("/sweep_*"):
-#    # WORKING HERE ... do I need to_dataset?
-#    # sweep0ds = div_dt['/sweep_0'].to_dataset()
-#    print(f"Node Name: {group}")
-#    # a[isweep*nrays:isweep*nrays+nrays] = div_dt[group]["VEL"].data
-#    print(f"filling a[{isweep*nAz} : {isweep*nAz+nAz},:]")
-#    a[isweep*nAz:isweep*nAz+nAz,:] = div_dt[group]["VEL"].data
-#    # mya[isweep*nrays:isweep*nrays+nrays,:]  HERE!!
-#    if (isweep > 0):
-#        sweep_index[isweep] = sweep_index[isweep-1] +  nAz  # div_dt[group].azimuth.size
-#    elevs[isweep] = div_dt[group]["elevation"][0].item()
-#    # div_dt[group].elevation??  # not currently working
-#    isweep += 1
-#
-#
-## In[25]:
-#
-#
-## substitute missing value for nans
-#rays = np.nan_to_num(a, copy=False, nan=-9999.0)
-#
-## make the same as PyArt ...
-## zlevels = np.arange(100, 5000, 100)  # height above radar
-#profile_max_height = 5
-#profile_min_height = 0.1
-#profile_height_interval = 0.1
-#
-#nZ = (int) ((profile_max_height - profile_min_height) / profile_height_interval) + 1
-#
-#
-##  uu,vv are calculated for each elevation and one elevation per sweep
-#ht = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
-#uu = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
-#vv = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
-#ww = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
-#div = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
-#
-#
-#
-#
-## In[26]:
-#
-#
-#nZ # working here ...
-#
-#
-## In[27]:
-#
-#
-#from ctypes import *
-#import ctypes
-#import numpy as np
-#
-#
-## In[28]:
-#
-#
-## create a pointer type ...
-#c_float_p = ctypes.POINTER(ctypes.c_float)
-#c_size_t_p = ctypes.POINTER(ctypes.c_size_t)
-#
-## make sure the in and out arrays are of the correct type ...
-## x = x.astype(np.float32)
-## y = y.astype(np.float32)
-#sweep_index = sweep_index.astype(np.uintp)
-#
-#
-## In[29]:
-#
-#
-#from ctypes import *
-#cdll.LoadLibrary("liblroselite.so")
-#lroselite = CDLL("liblroselite.so")
-#lroselite.RadxEvad
-#
-#
-## In[30]:
-#
-#
+elevs = np.ones(1, dtype=np.float32)   # TODO fix this magic number 1 for number of sweeps
+elevs[0] = sweep0.elevation.data[0]
+
+sweep_index[0] = nAz-1; # zero index array
+
+for group in div_dt.match("/sweep_*"):
+    print(f"Node Name: {group}")
+    print(f"filling a[{isweep*nAz} : {isweep*nAz+nAz},:]")
+    a[isweep*nAz:isweep*nAz+nAz,:] = div_dt[group]["VEL"].data
+    if (isweep > 0):
+        sweep_index[isweep] = sweep_index[isweep-1] +  nAz  # div_dt[group].azimuth.size
+    elevs[isweep] = div_dt[group]["elevation"][0].item()
+    isweep += 1
+
+# substitute missing value for nans
+rays = np.nan_to_num(a, copy=False, nan=-9999.0)
+
+# make the same as PyArt ...
+# zlevels = np.arange(100, 5000, 100)  # height above radar
+profile_max_height = 5
+profile_min_height = 0.1
+profile_height_interval = 0.1
+
+slice_delta_azimuth = 10   # this should be the difference in azimuths; match value in params file
+min_vel_values_per_slice = 1
+max_to_from_direction_error = 45  # 45 is the default; I was using 120 for the ones canonical test
+
+nZ = (int) ((profile_max_height - profile_min_height) / profile_height_interval) # ???  + 1
+
+
+#  uu,vv are calculated for each elevation and one elevation per sweep
+ht = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
+uu = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
+vv = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
+ww = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
+div = np.zeros(nZ, dtype=np.float32) # initialize to all zeros
+
+from ctypes import *
+import ctypes
+import numpy as np
+
+# create a pointer type ...
+c_float_p = ctypes.POINTER(ctypes.c_float)
+c_size_t_p = ctypes.POINTER(ctypes.c_size_t)
+
+# make sure the in and out arrays are of the correct type ...
+# x = x.astype(np.float32)
+# y = y.astype(np.float32)
+sweep_index = sweep_index.astype(np.uintp)
+
+# load the library ...
+# cdll.LoadLibrary("liblroselite.so")
+# lroselite = CDLL("liblroselite.so")
+
+cdll.LoadLibrary("/Users/brenda/git/lrose-lite/RadxEvadF/lroselite.dylib")
+lroselite = CDLL("lroselite.dylib")
+
+lroselite.RadxEvad
+
 #"""
 #void RadxEvad (
 #     const size_t *sweep_index,  // array of starting ray number for each sweep
@@ -232,37 +198,37 @@ radx_speed, radx_direction = calculate_speed_orientation(radx_evad.u, radx_evad.
 #     float profile_height_interval
 #    );
 #
-#    compare to this ...
-#    (base) eol-amalfi:RadxEvadF brenda$ less results_from_gateway_install/Testing_RadxEvad_interop.ipynb 
 #    """
-#
-#
-## In[ ]:
-#
-#
-#lroselite.RadxEvad(sweep_index.ctypes.data_as(c_size_t_p),  
-#    c_size_t(nsweeps),
-#    rays.ctypes.data_as(c_float_p), 
-#    c_size_t(nrays),
-#    elevs.ctypes.data_as(c_float_p), 
-#    azs.ctypes.data_as(c_float_p), 
-#    c_size_t(nGates),
-#    c_float(startRangeKm),
-#    c_float(gateSpacingKm),
-#    c_float(radarLatitudeDeg),
-#    c_float(radarLongitudeDeg),
-#    c_float(radarAltitude),
-#    c_float(nyquist),
-#    ht.ctypes.data_as(c_float_p),
-#    uu.ctypes.data_as(c_float_p),
-#    vv.ctypes.data_as(c_float_p),
-#    ww.ctypes.data_as(c_float_p),
-#    div.ctypes.data_as(c_float_p),
-#    c_float(profile_max_height),
-#    c_float(profile_min_height),
-#    c_float(profile_height_interval)
-#<there are a few more parameters>
-#    )
+
+# call the C++ library ...
+lroselite.RadxEvad(sweep_index.ctypes.data_as(c_size_t_p),  
+    c_size_t(nsweeps),
+    rays.ctypes.data_as(c_float_p), 
+    c_size_t(nrays),
+    elevs.ctypes.data_as(c_float_p), 
+    azs.ctypes.data_as(c_float_p), 
+    c_size_t(nGates),
+    c_float(startRangeKm),
+    c_float(gateSpacingKm),
+    c_float(radarLatitudeDeg),
+    c_float(radarLongitudeDeg),
+    c_float(radarAltitude),
+    c_float(nyquist),
+    ht.ctypes.data_as(c_float_p),
+    uu.ctypes.data_as(c_float_p),
+    vv.ctypes.data_as(c_float_p),
+    ww.ctypes.data_as(c_float_p),
+    div.ctypes.data_as(c_float_p),
+    c_float(profile_max_height),
+    c_float(profile_min_height),
+    c_float(profile_height_interval),
+    c_float(slice_delta_azimuth),
+    c_int(min_vel_values_per_slice),
+    c_float(max_to_from_direction_error)
+    )
+
+radxf_speed, radxf_direction = calculate_speed_orientation(uu/1000.0, vv/1000.0)
+
 #
 #
 ## In[ ]:
@@ -354,14 +320,20 @@ fig, ax = plt.subplots(1, 2, sharey=True)
 ax[0].plot(speed,  pyart_alt_levels, linewidth=2)
 # ax[0].plot(speed,  zlevels + radar.altitude["data"][0], linewidth=2)
 ax[0].plot(radx_speed, radx_eval_alt_levels.values, marker="o")
+ax[0].plot(radxf_speed, zlevels, marker="x")  # are the y values correct?
 ax[1].plot(orientation,    pyart_alt_levels, linewidth=2)
 ax[1].plot(radx_direction, radx_eval_alt_levels.values, marker="o")
+ax[1].plot(radxf_direction, zlevels, marker="x")
 ax[0].set_xlabel("Wind speed [m/s]")
 ax[1].set_xlabel("Wind direction [deg]")
 ax[0].set_ylabel("Altitude [m]")
 fig.suptitle("Wind profile obtained from VAD")
 fig.savefig('pyart_vad_canonical_divergent.png')
 
+
+
+
+# --------- delete from here down? -------
 #
 ## In[3]:
 #
