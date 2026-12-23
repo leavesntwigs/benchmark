@@ -227,7 +227,14 @@ lroselite.RadxEvad(sweep_index.ctypes.data_as(c_size_t_p),
     c_float(max_to_from_direction_error)
     )
 
-radxf_speed, radxf_direction = calculate_speed_orientation(uu/1000.0, vv/1000.0)
+print("radxevad-lite uu: ", uu)
+# replace missing values with nan
+uu[uu<-999] = np.nan
+vv[vv<-999] = np.nan
+# A[A==NDV]=numpy.nan
+print("uu fixed up ", uu)
+print("vv fixed up ", vv)
+radxf_speed, radxf_direction = calculate_speed_orientation(uu, vv)
 
 #
 #
@@ -308,6 +315,7 @@ speed = np.sqrt(u_avg**2 + v_avg**2)
 
 print("pyart speed: ", speed)
 print("radxevad   : ", radx_speed)
+print("radxevad lt: ", radxf_speed)
 
 radx_eval_alt_levels = (radx_evad.z + radx_evad.alt.data) * 1000
 pyart_alt_levels = zlevels + radar.altitude["data"][0]
@@ -317,7 +325,7 @@ print("radx_eval.alt..  ", radx_eval_alt_levels.values)
 
 # Display vertical profile of wind
 fig, ax = plt.subplots(1, 2, sharey=True)
-ax[0].plot(speed,  pyart_alt_levels, linewidth=2, label="pyart")
+ax[0].plot(speed,  pyart_alt_levels, linewidth=2, label="PyArt")
 # ax[0].plot(speed,  zlevels + radar.altitude["data"][0], linewidth=2)
 ax[0].plot(radx_speed, radx_eval_alt_levels.values, marker="o", label="RadxEvad")
 ax[0].plot(radxf_speed, zlevels, marker="x", label="RadxEvad lite")  
