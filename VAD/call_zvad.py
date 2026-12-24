@@ -10,7 +10,7 @@ import pandas as pd
 def retrieve_datatree_from_file(filename, velocity_var):
 
     # open the netCDF file as a DataTree object 
-    dt = xd.io.open_cfradial1_datatree(filename)
+    dt = xd.open_datatree(filename, engine="cfradial1")
     
     # list the sweep names in the DataTree object
   # sweep_names = [n for n in dt.children if n.startswith("sweep_")]
@@ -356,10 +356,10 @@ def compute_fourier_coefficients(azimuth, radial_velocity, n_harmonics,
 # restart the kernel (or `del _site_altitude_captured`) if you load a
 # different file and need to recapture the real altitude.
 
-def georef_gate_height_per_sweep():
+def georef_gate_height_per_sweep(dt, _site_altitude_captured = None):
 
-    if "_site_altitude_captured" not in globals():
-        _site_altitude_captured = None
+    # if "_site_altitude_captured" not in globals():
+    #    _site_altitude_captured = None
     
     for s in dt.children:
         if s.startswith("sweep_"):
@@ -379,17 +379,7 @@ def georef_gate_height_per_sweep():
                 latitude=float(lat_vals[0]),
                 altitude=0.0,  # intentionally not alt_vals[0] -- see note above
             )
-    
-    site_altitude_m = _site_altitude_captured  # real site altitude AMSL, kept for reference only
-    print(f"site altitude (AMSL, not fed into georeferencing): {site_altitude_m:.2f} m")
-    
-    # georeference adds x, y, z as coordinates to every sweep group
-    # (z is now beam-height-above-the-instrument, since altitude was zeroed above)
-    dt_geo = dt.xradar.georeference()
-    
-    # confirm z (gate height) is now present on a sweep
-    print(dt_geo["sweep_0"].ds[["azimuth", "range", "z"]])
-
+    return _site_altitude_captured, dt 
 # ------------
 
 def unfold_ring_by_continuity(az_deg, vr_raw, nyquist_velocity):
@@ -495,10 +485,11 @@ def unfold_ring_by_gradient(az_deg, vr_raw, outlier_factor=5.0):
 
 # --------
 
-def per_sweep_vad_calculation():
+def per_sweep_vad_calculation(selected_sweeps, dt_geo, apply_dealiasing, dealiasing_method,
+    n_harmonics, min_valid_rays):
     # VAD / EVAD settings
-    n_harmonics = 2          # 2 = VAD (Browning & Wexler, 1968), 3 = EVAD (Matejka & Srivastava, 1991)
-    min_valid_rays = 20
+    # n_harmonics = 2          # 2 = VAD (Browning & Wexler, 1968), 3 = EVAD (Matejka & Srivastava, 1991)
+    # min_valid_rays = 20
     
     # range limits (slant range, meters) -- excludes near-range gates (ground
     # clutter / cone-of-silence contamination) and far-range gates (beam
@@ -651,6 +642,7 @@ def per_sweep_vad_calculation():
             f"-- fit {n_fit}/{gate_stop - gate_start} candidate rings "
             f"({gate_stop - gate_start}/{n_gates} gates evaluated){gap_msg}{wavenumber_msg}{dealias_msg}"
         )
+    return results_by_sweep
 
 # -----------
 
@@ -724,7 +716,7 @@ def ring_results_to_dataframe(ring_results, n_harmonics):
 # --------
 
 
-def print_coefficients():
+def print_coefficients(n_harmonics, selected_sweeps, sweep_tables):
     coeff_cols = ["a0"] + [c for n in range(1, n_harmonics + 1) for c in (f"a{n}", f"b{n}")]
     wind_cols = ["wind_speed_ms", "wind_dir_from_deg"]
     display_cols = ["range_m", "height_arl_m", "height_agl_m"] + coeff_cols + wind_cols + ["rmse", "r2"]
@@ -994,11 +986,11 @@ def build_profile_radxevad_style(sweep_tables, selected_sweeps, z_want, delta_ht
 # the file's altitude_agl variable, which is an unpopulated placeholder here.
 #  dealiasing_method = "continuity"  # "continuity" or "gradient" -- see markdown above
 def zvad(filename, velocity_var, radar_instrument_agl_m, 
-    apply_dealiasing = false, 
+    apply_dealiasing = False, 
     dealiasing_method = "continuity",
     ): 
 
-    dt = retrieve_datatree_from_file(filename, velocity_var):
+    dt = retrieve_datatree_from_file(filename, velocity_var)
 
 
     # list the sweep names in the DataTree object
@@ -1024,12 +1016,12 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
     #     build_profile(), build_profile_balanced_window(), or
     #     build_profile_radxevad_style().
 
-    for label, df in profiles.items():
-        ax_speed.plot(df["wind_speed_ms"], df[height_col], marker="o", label=label)
-        ax_dir.plot(df["wind_dir_from_deg"], df[height_col], marker="o", label=label)
+    # for label, df in profiles.items():
+    #    ax_speed.plot(df["wind_speed_ms"], df[height_col], marker="o", label=label)
+    #    ax_dir.plot(df["wind_dir_from_deg"], df[height_col], marker="o", label=label)
 
 
-    if (0):
+    # if (0):
     # inspect what's actually in this volume
     # sweep_summary = list_sweep_elevations(dt)
     # print(sweep_summary.to_string(index=False))
@@ -1048,6 +1040,19 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
     # print(f"\nselected_sweeps now set to all {len(selected_sweeps)} deduplicated sweeps")
 
 
+    site_altitude_captured = None
+    site_altitude_captured, dt = georef_gate_height_per_sweep(dt, site_altitude_captured)
+
+    site_altitude_m = site_altitude_captured  # real site altitude AMSL, kept for reference only 
+    print(f"site altitude (AMSL, not fed into georeferencing): {site_altitude_m:.2f} m")
+    
+    # georeference adds x, y, z as coordinates to every sweep group
+    # (z is now beam-height-above-the-instrument, since altitude was zeroed above)
+    dt_geo = dt.xradar.georeference()
+    
+    # confirm z (gate height) is now present on a sweep
+    print(dt_geo["sweep_0"].ds[["azimuth", "range", "z"]])
+
 
     # height of the radar antenna above ground level, in meters -- set this to the
     # actual instrument height for the platform/site being processed. NOT read from
@@ -1057,7 +1062,10 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
     # apply_dealiasing = False  # set False to skip this step entirely
     dealiasing_method = "continuity"  # "continuity" or "gradient" -- see markdown above
 
-    ??? = per_sweep_vad_calculation(selected_sweeps)
+    n_harmonics = 2          # 2 = VAD (Browning & Wexler, 1968), 3 = EVAD (Matejka & Srivastava, 1991)
+    min_valid_rays = 20
+    results_by_sweep = per_sweep_vad_calculation(selected_sweeps, dt_geo,
+        apply_dealiasing, dealiasing_method, n_harmonics, min_valid_rays)
 
     sweep_tables = {
         s: ring_results_to_dataframe(rr, n_harmonics) for s, rr in results_by_sweep.items()
@@ -1065,6 +1073,8 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
 
     # preview the valid rings for the first selected sweep
     sweep_tables[selected_sweeps[0]][sweep_tables[selected_sweeps[0]]["valid"]].head(10)
+
+    print_coefficients(n_harmonics, selected_sweeps, sweep_tables)
 
     # profile_heights_m is ARL by default (matched against height_arl_m, see
     # markdown above) -- switch height_col to "height_agl_m" if you want AGL
@@ -1081,6 +1091,7 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
         + ["u_wind_ms", "v_wind_ms"]
     )
 
+# Good to  HERE --> 
     # build_profile(sweep_tables, selected_sweeps, profile_heights_m, fields, height_col, style)
     vad_profile = build_profile(
         sweep_tables, selected_sweeps, profile_heights_m, profile_fields, height_col, profile_style
@@ -1192,9 +1203,16 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
     radxevad_style_profile
 
 
-    return uu, vv
+    # return uu, vv
 
 
 
-[uu, vv, ???]  = zvad(filename)
+filename = "RadxVolumeCanonicalSin.nc"
+velocity_var = "VEL"
+radar_instrument_agl_m = 0.0
 
+# [uu, vv, ???]  = zvad(filename)
+zvad(filename, velocity_var, radar_instrument_agl_m, 
+    apply_dealiasing = False, 
+    dealiasing_method = "continuity",
+    )
