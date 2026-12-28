@@ -504,7 +504,8 @@ def per_sweep_vad_calculation(selected_sweeps, dt_geo, apply_dealiasing, dealias
     # depending on elevation angle. Keep roughly aligned with profile_heights_m's
     # span (defined later).
     height_min_m = 0.0
-    height_max_m = 2000.0
+    # CHANGE HERE !!! height_max_m = 2000.0
+    height_max_m = 9000.0
     
     results_by_sweep = {}
     
@@ -742,7 +743,7 @@ def print_coefficients(n_harmonics, selected_sweeps, sweep_tables):
 
 def build_profile(sweep_tables, selected_sweeps, profile_heights_m, fields, height_col, style):
     print(" IN build_profile: fields = ", fields)
-    print(" IN build_profile: sweep_tables = ", sweep_tables)
+    print(" IN build_profile: sweep_tables = \n", sweep_tables)
 
     if style == "per_gate":
         # pool every valid ring from every sweep into one flat set, sorted by
