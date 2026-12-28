@@ -11,6 +11,8 @@ def retrieve_datatree_from_file(filename, velocity_var):
 
     # open the netCDF file as a DataTree object 
     dt = xd.open_datatree(filename, engine="cfradial1")
+
+    print("Retrieved ...\n", dt)
     
     # list the sweep names in the DataTree object
   # sweep_names = [n for n in dt.children if n.startswith("sweep_")]
@@ -739,6 +741,9 @@ def print_coefficients(n_harmonics, selected_sweeps, sweep_tables):
 # ------
 
 def build_profile(sweep_tables, selected_sweeps, profile_heights_m, fields, height_col, style):
+    print(" IN build_profile: fields = ", fields)
+    print(" IN build_profile: sweep_tables = ", sweep_tables)
+
     if style == "per_gate":
         # pool every valid ring from every sweep into one flat set, sorted by
         # height, then linearly interpolate each field onto the fixed levels
@@ -761,8 +766,8 @@ def build_profile(sweep_tables, selected_sweeps, profile_heights_m, fields, heig
         for s in selected_sweeps:
             df = sweep_tables[s]
             valid_df = df[df["valid"]].sort_values(height_col)
-            if len(valid_df) < 2:
-                continue
+            #if len(valid_df) < 2:
+            #    continue
             for f in fields:
                 per_sweep_interp[f].append(
                     np.interp(
@@ -770,9 +775,16 @@ def build_profile(sweep_tables, selected_sweeps, profile_heights_m, fields, heig
                         left=np.nan, right=np.nan,
                     )
                 )
+        print("per_sweep_interp = ", per_sweep_interp)
         profile = {height_col: profile_heights_m}
         for f in fields:
+            #if (len(per_sweep_interp[f]) > 0):
             profile[f] = np.nanmean(np.vstack(per_sweep_interp[f]), axis=0)
+            #else:
+            #    profile[f] = per_sweep_interp[f]
+
+        print("profile = ", profile)
+ 
         return pd.DataFrame(profile)
 
     else:
@@ -798,7 +810,7 @@ def icao_density(height_arl_m):
     return p / (R_specific * T)
 
 # --- add elevStar, YY, elev_coeff to each sweep's ring table ---
-def add_evad_columns(df, elevation_deg):
+def add_evad_columns(df, elevation_deg, PSEUDO_EARTH_DIAM_KM):
     df = df.copy()
     range_m = df["range_m"].values
     range_km = range_m / 1000.0
@@ -985,13 +997,18 @@ def build_profile_radxevad_style(sweep_tables, selected_sweeps, z_want, delta_ht
 # actual instrument height for the platform/site being processed. NOT read from
 # the file's altitude_agl variable, which is an unpopulated placeholder here.
 #  dealiasing_method = "continuity"  # "continuity" or "gradient" -- see markdown above
-def zvad(filename, velocity_var, radar_instrument_agl_m, 
+def zvad(filename, 
+    velocity_var, 
+    zlevels,                           # np.arange(55.0, 1750.0, 20)  # <-- set by user, ARL
+    radar_instrument_agl_m = 0.0, 
+    profile_style = "per_ring",        # "per_ring" (RadxEVAD-style) or "per_gate" (Py-ART-style)
+    height_col = "height_agl_m",       # ARL by default -- see note above before switching to AGL
+    w_at_top_level = 0.0,              #  0.0  # <-- set by user; boundary condition at the top of the analysis (m/s)
     apply_dealiasing = False, 
     dealiasing_method = "continuity",
     ): 
 
     dt = retrieve_datatree_from_file(filename, velocity_var)
-
 
     # list the sweep names in the DataTree object
     sweep_names = [n for n in dt.children if n.startswith("sweep_")]
@@ -1004,7 +1021,7 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
     velocities = {s: dt[s][velocity_var] for s in selected_sweeps}
     
     # check for fill values / NaNs from the mask 
-    # print(velocities["sweep_0"].isnull().sum().item(), "masked gates out of", velocities["sweep_0"].size)
+    print(velocities["sweep_0"].isnull().sum().item(), "masked gates out of", velocities["sweep_0"].size)
     
     # check the actual elevation angle for each of these sweeps
     for s in selected_sweeps:                       # ["sweep_0", "sweep_1", "sweep_2"]:
@@ -1053,6 +1070,7 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
     # confirm z (gate height) is now present on a sweep
     print(dt_geo["sweep_0"].ds[["azimuth", "range", "z"]])
 
+    print("HERE ==========> \n")
 
     # height of the radar antenna above ground level, in meters -- set this to the
     # actual instrument height for the platform/site being processed. NOT read from
@@ -1082,8 +1100,8 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
     #
     # 55-1750 m ARL, ~20 m spacing (bottom level = 90 m AGL with 
     # radar_instrument_agl_m=35.0).
-    profile_heights_m = radar_instrument_agl_m + np.arange(55.0, 1750.0, 20)  # <-- set by user, ARL
-    profile_style = "per_ring"  # "per_ring" (RadxEVAD-style) or "per_gate" (Py-ART-style)
+    profile_heights_m = radar_instrument_agl_m + zlevels   #   np.arange(55.0, 1750.0, 20)  # <-- set by user, ARL
+    # profile_style = "per_ring"  # "per_ring" (RadxEVAD-style) or "per_gate" (Py-ART-style)
     height_col = "height_agl_m"  # ARL by default -- see note above before switching to AGL
     
     profile_fields = (
@@ -1091,7 +1109,8 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
         + ["u_wind_ms", "v_wind_ms"]
     )
 
-# Good to  HERE --> 
+    print("Good to  HERE --> \n")
+
     # build_profile(sweep_tables, selected_sweeps, profile_heights_m, fields, height_col, style)
     vad_profile = build_profile(
         sweep_tables, selected_sweeps, profile_heights_m, profile_fields, height_col, profile_style
@@ -1114,7 +1133,7 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
 
     for s in selected_sweeps:
         elev_deg = sweep_tables[s]["elevation_deg"].iloc[0]
-        sweep_tables[s] = add_evad_columns(sweep_tables[s], elev_deg)
+        sweep_tables[s] = add_evad_columns(sweep_tables[s], elev_deg, PSEUDO_EARTH_DIAM_KM)
     
     # pool every valid ring from every selected sweep, tagged by sweep, for the
     # layer-based divergence/Wp regression
@@ -1210,9 +1229,17 @@ def zvad(filename, velocity_var, radar_instrument_agl_m,
 filename = "RadxVolumeCanonicalSin.nc"
 velocity_var = "VEL"
 radar_instrument_agl_m = 0.0
+zlevels = np.arange(100, 5000, 100)   # np.arange(55.0, 1750.0, 20)  # <-- set by user, ARL
 
 # [uu, vv, ???]  = zvad(filename)
-zvad(filename, velocity_var, radar_instrument_agl_m, 
+# common API:  (radar_1sweep, "VEL", z_want=zlevels)
+zvad(filename, 
+    velocity_var, 
+    zlevels,   
+    radar_instrument_agl_m, 
+    profile_style = "per_gate",        # "per_ring" (RadxEVAD-style) or "per_gate" (Py-ART-style)
+    height_col = "height_agl_m",       # ARL by default -- see note above before switching to AGL
+    w_at_top_level = 0.0,                    #  0.0  # <-- set by user; boundary condition at the top of the analysis (m/s)
     apply_dealiasing = False, 
-    dealiasing_method = "continuity",
+    dealiasing_method = "continuity",  # "continutity" or "??"
     )
