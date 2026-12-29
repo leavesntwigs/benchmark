@@ -776,7 +776,7 @@ def build_profile(sweep_tables, selected_sweeps, profile_heights_m, fields, heig
                         left=np.nan, right=np.nan,
                     )
                 )
-        print("per_sweep_interp = ", per_sweep_interp)
+        # print("per_sweep_interp = ", per_sweep_interp)
         profile = {height_col: profile_heights_m}
         for f in fields:
             #if (len(per_sweep_interp[f]) > 0):
@@ -784,7 +784,7 @@ def build_profile(sweep_tables, selected_sweeps, profile_heights_m, fields, heig
             #else:
             #    profile[f] = per_sweep_interp[f]
 
-        print("profile = ", profile)
+        # print("profile = ", profile)
  
         return pd.DataFrame(profile)
 
@@ -1220,11 +1220,11 @@ def zvad(filename,
         sweep_tables, selected_sweeps, profile_heights_m, delta_ht=profile_delta_ht_m,
         height_col=height_col,
     )
-    radxevad_style_profile
+    print("RETURN THIS??? YES! ")
+    print(radxevad_style_profile)
 
-
-    # return uu, vv
-
+    # return u, v
+    return radxevad_style_profile["height_agl_m"], radxevad_style_profile["u_wind_ms"], radxevad_style_profile["v_wind_ms"] 
 
 
 filename = "RadxVolumeCanonicalSin.nc"
@@ -1234,7 +1234,7 @@ zlevels = np.arange(100, 5000, 100)   # np.arange(55.0, 1750.0, 20)  # <-- set b
 
 # [uu, vv, ???]  = zvad(filename)
 # common API:  (radar_1sweep, "VEL", z_want=zlevels)
-zvad(filename, 
+zvad_height, zvad_u, zvad_v = zvad(filename, 
     velocity_var, 
     zlevels,   
     radar_instrument_agl_m, 
@@ -1244,3 +1244,5 @@ zvad(filename,
     apply_dealiasing = False, 
     dealiasing_method = "continuity",  # "continutity" or "??"
     )
+
+print(zvad_height, zvad_u, zvad_v)
